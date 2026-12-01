@@ -109,6 +109,26 @@ the number of such numbers below `n`.
 | `example_371_base9`, `example_371_base8` | `307` and `249` |
 | `baseN_lemma`, `base9_lemma` | the three-part statement, general and for decimal base 9 |
 
+## First application: OEIS A190640
+
+[`A190640.lean`](A190640.lean) proves a conjecture recorded in the OEIS since 2016.
+
+A190640 lists the numbers whose base 3 expansion ends in 2 and contains no 1 (2, 8, 20, 26, 56, ...).
+The entry conjectures `a(n) = A055246(n) + 1`. Proved here:
+
+```lean
+theorem BaseNJumper.A190640.a190640 (n : ℕ) : Nat.nth P n = Nat.nth Q n + 1
+```
+
+with `P k := k % 3 = 2 ∧ 1 ∉ Nat.digits 3 k` and `Q x := ∃ c, 2 ∉ Nat.digits 3 c ∧ x = 6 * c + 1`.
+
+- What it is: a proof that the two digit-defined lists differ by exactly 1, term by term.
+- What it is not: a deep result. The key step is that a number with no digit 1 in base 3 is twice a number with no
+  digit 2.
+- Limit: A055246 is taken through the formula in its own OEIS entry (`1 + 6 * A005836`), not through its original
+  definition by the intervals removed in the Cantor set construction. That equivalence is not formalised here.
+- Checked the same way as the library (compiled together with `BaseNJumper.lean`, standard axioms only).
+
 ## How it was checked
 
 - File: [`BaseNJumper.lean`](BaseNJumper.lean), one file, `import Mathlib` only.
