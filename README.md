@@ -1,92 +1,122 @@
-# base9
+# baseNJumper
 
-Reading a decimal numeral as a base 9 numeral, with machine-checked lemmas in Lean 4.
+Reading a numeral written in one base as a numeral in a smaller base, with machine-checked lemmas in Lean 4.
 
-**What this is:** a small, proved library about one map on natural numbers.
+**What this is:** a small, proved library about one family of maps on natural numbers.
 **What this is not:** a result about any open problem. It is a reference for later work.
+
+This repository replaces the earlier `base9` repository. Base 9 is now one case (`B = 10`, `N = 9`).
 
 ## The map
 
-Take the decimal digits of `n` and read them in base 9.
+Write `n` in base `B`. Read the same digits in a smaller base `N`.
 
 ```
-371  ->  3 * 81 + 7 * 9 + 1  =  243 + 63 + 1  =  307
+371 (base ten) read in base 9:   3 * 81 + 7 * 9 + 1  =  307
+371 (base ten) read in base 8:   3 * 64 + 7 * 8 + 1  =  249
 ```
 
-In Lean: `Base9.reinterpret n = Nat.ofDigits 9 (Nat.digits 10 n)`.
+In Lean: `BaseNJumper.reinterpret B N n = Nat.ofDigits N (Nat.digits B n)`.
 
-If `n` has no digit 9, its digits are a genuine base 9 numeral, and the map is then one-to-one.
+If every digit of `n` is below `N`, the digits are a genuine base `N` numeral, and the map is then one-to-one.
 
-## The base 9 lemma
+## The jumper
 
-For every natural number `n ≥ 10` with at most `k + 1` digits:
+`jump B n` reads `n` in the **smallest** base its digits allow: largest digit plus one.
 
-1. the base 9 reading is strictly smaller than `n`;
-2. it loses **at least a tenth**: `reinterpret n + n / 10 ≤ n` (with `n / 10` rounded down);
-3. it keeps **at least `(9/10)^k`**: `9^k * n ≤ 10^k * reinterpret n`.
+| n (base ten) | largest digit | jumps to base | value | kept |
+|---|---|---|---|---|
+| 371 | 7 | 8 | 249 | 67.1% |
+| 1234 | 4 | 5 | 194 | 15.7% |
+| 1010 | 1 | 2 | 10 | 1.0% |
+| 9 | 9 | 10 | 9 | 100% |
+
+Proved: the jumper's value is the smallest of all permitted readings (`jump_le`), and never exceeds `n`
+(`jump_le_self`). The smaller the digits, the further the number falls.
+
+## The general lemma
+
+For bases `N < B`, and every `n ≥ B` with at most `k + 1` digits in base `B`:
+
+1. the base `N` reading is strictly smaller than `n`;
+2. it loses at least `(B - N) * (n / B)`, with `n / B` rounded down;
+3. it keeps at least `(N / B)^k`: `N^k * n ≤ B^k * reinterpret B N n`.
 
 ```lean
-theorem Base9.base9_lemma (k n : ℕ) (h10 : 10 ≤ n) (hk : n < 10 ^ (k + 1)) :
-    reinterpret n < n ∧ reinterpret n + n / 10 ≤ n ∧ 9 ^ k * n ≤ 10 ^ k * reinterpret n
+theorem BaseNJumper.baseN_lemma {B N : ℕ} (hB : 1 < B) (hNB : N < B) (k n : ℕ)
+    (hn : B ≤ n) (hk : n < B ^ (k + 1)) :
+    reinterpret B N n < n ∧ reinterpret B N n + (B - N) * (n / B) ≤ n ∧
+      N ^ k * n ≤ B ^ k * reinterpret B N n
 ```
 
-So "removes about 10 percent" is the **minimum**. The loss grows with the number of digits:
+For decimal numbers this reads:
 
-| digits | loss is at least | loss is at most |
+| read in base | loses at least | keeps at least (d digits) |
 |---|---|---|
-| 2 | about 9.1% | 10% |
-| 3 | about 10% | 19% |
-| 4 | about 10% | 27.1% |
-| 5 | about 10% | 34.39% |
-| d | `n / 10` rounded down | `1 - (9/10)^(d-1)` |
+| 9 | 10% | `0.9^(d-1)` |
+| 8 | 20% | `0.8^(d-1)` |
+| 7 | 30% | `0.7^(d-1)` |
+| 6 | 40% | `0.6^(d-1)` |
+| 5 | 50% | `0.5^(d-1)` |
+| 4 | 60% | `0.4^(d-1)` |
+| 3 | 70% | `0.3^(d-1)` |
+| 2 | 80% | `0.2^(d-1)` |
 
-The example `371 -> 307` loses 64, which is 17.3%.
+("Loses at least" is `(10 - N) * (n / 10)` with the division rounded down, so it is slightly under the stated
+percentage for small `n`.)
 
-The lemma holds for every `n`, with or without a digit 9. The digit 9 matters for the next part.
+The lemma holds for every `n`, whether or not its digits are below `N`. The digit condition matters for the next part.
 
-## Numbers with no digit 9
+## Numbers whose digits are all below N
 
 | statement | Lean name |
 |---|---|
-| strictly increasing on numbers with no digit 9 | `reinterpret_lt_of_lt` |
-| one-to-one on numbers with no digit 9 | `reinterpret_injective` |
-| every natural number is hit: `reinterpret (expand k) = k` | `reinterpret_expand` |
-| `expand k` has no digit 9 | `nineFree_expand` |
-| `expand (reinterpret n) = n` when `n` has no digit 9 | `expand_reinterpret` |
-| with a 9 allowed it is not one-to-one: 19 and 20 both give 18 | `collision_19_20` |
+| strictly increasing on such numbers | `reinterpret_lt_of_lt` |
+| one-to-one on such numbers | `reinterpret_injective` |
+| every natural number is hit: `reinterpret B N (expand B N k) = k` | `reinterpret_expand` |
+| `expand B N k` has all digits below `N` | `digitsBelow_expand` |
+| `expand B N (reinterpret B N n) = n` on such numbers | `expand_reinterpret` |
 
-`expand k` writes `k` in base 9 and reads the digits in base 10. Together these say: the base 9 reading is an
-order-preserving bijection from the numbers with no digit 9 onto all natural numbers.
+`expand B N k` writes `k` in base `N` and reads the digits in base `B`. Together: the reading is an
+order-preserving bijection from the numbers whose base `B` digits are all below `N` onto all natural numbers.
 
-A consequence, stated here in words and **not yet formalised**: for `n` with no digit 9, `reinterpret n` is the
-number of natural numbers below `n` that have no digit 9.
+Examples of the sets this describes:
+
+- `B = 10, N = 9`: decimal numbers with no digit 9;
+- `B = 3, N = 2`: numbers with only the digits 0 and 1 in base 3 (sums of distinct powers of 3);
+- `B = p, N = (p + 1) / 2`: numbers `n` for which the prime `p` does not divide `C(2n, n)` (Kummer's theorem;
+  this link is stated here in words and is not formalised in this file).
+
+A consequence, in words and **not yet formalised**: for `n` with all digits below `N`, `reinterpret B N n` is
+the number of such numbers below `n`.
 
 ## All lemmas
 
 | Lean name | statement |
 |---|---|
-| `reinterpret_digit` | `reinterpret (10 * q + r) = r + 9 * reinterpret q` for `r < 10` |
-| `example_371` | `reinterpret 371 = 307` |
-| `reinterpret_le` | `reinterpret n ≤ n` |
-| `tenth_drop` | `reinterpret n + n / 10 ≤ n` |
-| `reinterpret_lt` | `10 ≤ n → reinterpret n < n` |
-| `reinterpret_of_lt_ten` | `n < 10 → reinterpret n = n` |
-| `pow_bound` | `n < 10 ^ (k + 1) → 9 ^ k * n ≤ 10 ^ k * reinterpret n` |
-| `nineFree_digit` | `NineFree (10 * q + r) ↔ r ≠ 9 ∧ NineFree q` for `r < 10` |
-| `reinterpret_lt_of_lt` | `NineFree m → NineFree n → m < n → reinterpret m < reinterpret n` |
-| `reinterpret_injective` | injective on `NineFree` |
-| `digits_expand` | `Nat.digits 10 (expand k) = Nat.digits 9 k` |
-| `nineFree_expand`, `reinterpret_expand`, `expand_reinterpret` | the inverse |
-| `collision_19_20` | `reinterpret 19 = reinterpret 20` |
-| `base9_lemma` | the three-part statement above |
+| `reinterpret_digit` | `reinterpret B N (B * q + r) = r + N * reinterpret B N q` for `r < B` |
+| `reinterpret_le` | `N ≤ B → reinterpret B N n ≤ n` |
+| `reinterpret_mono_base` | `N ≤ M → reinterpret B N n ≤ reinterpret B M n` |
+| `drop` | `reinterpret B N n + (B - N) * (n / B) ≤ n` |
+| `reinterpret_lt` | `N < B → B ≤ n → reinterpret B N n < n` |
+| `reinterpret_of_lt` | `n < B → reinterpret B N n = n` |
+| `pow_bound` | `n < B ^ (k + 1) → N ^ k * n ≤ B ^ k * reinterpret B N n` |
+| `digitsBelow_digit` | `DigitsBelow B N (B * q + r) ↔ r < N ∧ DigitsBelow B N q` |
+| `reinterpret_lt_of_lt`, `reinterpret_injective` | strictly increasing and injective on `DigitsBelow` |
+| `digits_expand`, `digitsBelow_expand`, `reinterpret_expand`, `expand_reinterpret` | the inverse |
+| `digitsBelow_iff_minBase_le`, `digitsBelow_minBase` | `minBase` is the smallest permitted base |
+| `jump_le`, `jump_le_self` | the jumper is the smallest permitted reading, and at most `n` |
+| `example_371_base9`, `example_371_base8` | `307` and `249` |
+| `baseN_lemma`, `base9_lemma` | the three-part statement, general and for decimal base 9 |
 
 ## How it was checked
 
-- File: [`Base9.lean`](Base9.lean), one file, `import Mathlib` only.
+- File: [`BaseNJumper.lean`](BaseNJumper.lean), one file, `import Mathlib` only.
 - Compiled with Lean `v4.33.1` against Mathlib revision `0df444a360eaa60ab8c11dca51a86af692955474`
   (the revision pinned by google-deepmind/formal-conjectures at commit `9097e2f90e66`, which lefttosolve.com uses).
-- No `sorry`. Axioms reported by `#print axioms` for `base9_lemma`, `expand_reinterpret`, `example_371`,
-  `collision_19_20`: `propext`, `Classical.choice`, `Quot.sound` only.
+- No `sorry`. Axioms reported by `#print axioms` for `baseN_lemma`, `base9_lemma`, `expand_reinterpret`, `jump_le`,
+  `jump_le_self` and both examples: `propext`, `Classical.choice`, `Quot.sound` only.
+- The rows for 1234, 1010 and 9 in the jumper table are plain arithmetic; only the 371 rows are Lean theorems.
 - Limit: the file was compiled on its own inside that pinned environment. `lake build` from a fresh clone of this
   repository has not been run.
 
@@ -100,9 +130,9 @@ lake build
 ## Using it in a lefttosolve.com proof
 
 Proof files there may import only the given statement module and Mathlib, so this repository cannot be imported.
-Copy the definitions and the lemmas you need into your proof file, inside a namespace. `Base9.lean` contains no
-string literals, no `#` commands and no notation, so it can be pasted as is (drop the `import Mathlib` line if the
-proof file already has its imports, and keep the licence notice).
+Copy the definitions and the lemmas you need into your proof file, inside a namespace. `BaseNJumper.lean` contains
+no string literals, no `#` commands and no notation, so it can be pasted as is (drop the `import Mathlib` line if
+the proof file already has its imports, and keep the licence notice).
 
 ## Licence
 
