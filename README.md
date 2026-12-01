@@ -87,8 +87,9 @@ Examples of the sets this describes:
 - `B = p, N = (p + 1) / 2`: numbers `n` for which the prime `p` does not divide `C(2n, n)` (proved below as
   `not_dvd_centralBinom_iff_digitsBelow`).
 
-A consequence, in words and **not yet formalised**: for `n` with all digits below `N`, `reinterpret B N n` is
-the number of such numbers below `n`.
+**The reading is the rank** (proved): for `n` with all digits below `N`, `reinterpret B N n` is the number of
+such numbers below `n` (`reinterpret_eq_count`), and `expand B N k` is the `k`-th such number counting from 0
+(`expand_eq_nth`).
 
 ## All lemmas
 
@@ -106,6 +107,7 @@ the number of such numbers below `n`.
 | `digits_expand`, `digitsBelow_expand`, `reinterpret_expand`, `expand_reinterpret` | the inverse |
 | `digitsBelow_iff_minBase_le`, `digitsBelow_minBase` | `minBase` is the smallest permitted base |
 | `jump_le`, `jump_le_self` | the jumper is the smallest permitted reading, and at most `n` |
+| `expand_strictMono`, `infinite_digitsBelow`, `expand_eq_nth`, `reinterpret_eq_count` | the reading is the rank |
 | `example_371_base9`, `example_371_base8` | `307` and `249` |
 | `baseN_lemma`, `base9_lemma` | the three-part statement, general and for decimal base 9 |
 

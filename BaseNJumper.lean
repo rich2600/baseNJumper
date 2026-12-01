@@ -520,4 +520,54 @@ theorem not_dvd_centralBinom_iff_digitsBelow {p : ℕ} (hp : p.Prime) (n : ℕ) 
       omega
     · omega
 
+/-! ## Counting: the reading is the rank
+
+On numbers whose digits are all below `N`, `expand B N` lists them in increasing order, and the reading of
+such a number is the count of such numbers below it. -/
+
+/-- `expand B N` is strictly increasing. -/
+theorem expand_strictMono {B N : ℕ} (hN : 1 < N) (hNB : N ≤ B) : StrictMono (expand B N) := by
+  intro k l hkl
+  rcases Nat.lt_trichotomy (expand B N k) (expand B N l) with h | h | h
+  · exact h
+  · have h1 := reinterpret_expand hN hNB k
+    have h2 := reinterpret_expand hN hNB l
+    rw [h] at h1
+    omega
+  · have h3 := reinterpret_lt_of_lt (B := B) (N := N) (by omega) (by omega) (expand B N k) (expand B N l)
+      (digitsBelow_expand hN hNB l) (digitsBelow_expand hN hNB k) h
+    rw [reinterpret_expand hN hNB k, reinterpret_expand hN hNB l] at h3
+    omega
+
+/-- There are infinitely many numbers whose base `B` digits are all below `N`. -/
+theorem infinite_digitsBelow {B N : ℕ} (hN : 1 < N) (hNB : N ≤ B) :
+    (Set.ofPred (DigitsBelow B N)).Infinite := by
+  apply Set.infinite_of_forall_exists_gt
+  intro a
+  refine ⟨expand B N (a + 1), digitsBelow_expand hN hNB (a + 1), ?_⟩
+  have h1 := reinterpret_expand hN hNB (a + 1)
+  have h2 := reinterpret_le hNB (expand B N (a + 1))
+  omega
+
+/-- `expand B N k` is the `k`-th number (counting from 0) whose base `B` digits are all below `N`. -/
+theorem expand_eq_nth {B N : ℕ} (hN : 1 < N) (hNB : N ≤ B) (k : ℕ) :
+    expand B N k = Nat.nth (DigitsBelow B N) k := by
+  have hinf := infinite_digitsBelow hN hNB
+  have hmem : ∀ n : ℕ, n ∈ {n : ℕ | ∀ hf : (Set.ofPred (DigitsBelow B N)).Finite, n < hf.toFinset.card} :=
+    fun n hf => absurd hf hinf
+  exact Nat.eq_nth_of_strictMonoOn_of_mapsTo_of_surjOn (expand B N)
+    (fun y hy => ⟨reinterpret B N y, hmem _, expand_reinterpret hN hNB hy⟩)
+    (fun x _ => digitsBelow_expand hN hNB x)
+    ((expand_strictMono hN hNB).strictMonoOn _) (hmem k)
+
+/-- The counting statement: for a number `n` whose base `B` digits are all below `N`, the reading of `n` in
+base `N` is the number of such numbers below `n`. -/
+theorem reinterpret_eq_count {B N : ℕ} (hN : 1 < N) (hNB : N ≤ B) [DecidablePred (DigitsBelow B N)]
+    {n : ℕ} (hn : DigitsBelow B N n) : reinterpret B N n = Nat.count (DigitsBelow B N) n := by
+  have h1 := expand_reinterpret hN hNB hn
+  have h2 := expand_eq_nth hN hNB (reinterpret B N n)
+  have h3 := Nat.count_nth_of_infinite (infinite_digitsBelow hN hNB) (reinterpret B N n)
+  rw [← h2, h1] at h3
+  exact h3.symm
+
 end BaseNJumper
