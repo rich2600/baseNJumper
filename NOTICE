@@ -1,0 +1,5 @@
+base9
+Copyright 2026 Rich Wagner (GitHub: rich2600)
+
+This product includes Lean 4 proofs that depend on Mathlib (Apache License 2.0),
+https://github.com/leanprover-community/mathlib4
