@@ -84,8 +84,8 @@ Examples of the sets this describes:
 
 - `B = 10, N = 9`: decimal numbers with no digit 9;
 - `B = 3, N = 2`: numbers with only the digits 0 and 1 in base 3 (sums of distinct powers of 3);
-- `B = p, N = (p + 1) / 2`: numbers `n` for which the prime `p` does not divide `C(2n, n)` (Kummer's theorem;
-  this link is stated here in words and is not formalised in this file).
+- `B = p, N = (p + 1) / 2`: numbers `n` for which the prime `p` does not divide `C(2n, n)` (proved below as
+  `not_dvd_centralBinom_iff_digitsBelow`).
 
 A consequence, in words and **not yet formalised**: for `n` with all digits below `N`, `reinterpret B N n` is
 the number of such numbers below `n`.
@@ -108,6 +108,31 @@ the number of such numbers below `n`.
 | `jump_le`, `jump_le_self` | the jumper is the smallest permitted reading, and at most `n` |
 | `example_371_base9`, `example_371_base8` | `307` and `249` |
 | `baseN_lemma`, `base9_lemma` | the three-part statement, general and for decimal base 9 |
+
+## Extensions
+
+**Any set of allowed digits.** `DigitsIn B S n` says every base `B` digit of `n` lies in `S`;
+`reinterpretWith f B N n` relabels each digit by `f` and reads the result in base `N`.
+
+| Lean name | statement |
+|---|---|
+| `reinterpretWith_lt_of_lt` | strictly increasing on numbers with digits in `S`, when `f` is strictly increasing on `S`, positive on nonzero allowed digits, and spreads over less than `N` |
+| `reinterpretWith_injective` | hence one-to-one there |
+| `cantor_lt_of_lt` | example: digits 0 and 2 in base 3, halved and read in base 2 |
+| `zeroless_decimal_lt_of_lt` | example: decimal numbers with no digit 0, read in base 9 |
+
+Not proved for this general form: that every natural number is hit (the inverse map).
+
+**The no-carry criterion (Kummer, via the theorem of Lucas).**
+
+```lean
+theorem BaseNJumper.not_dvd_centralBinom_iff_digitsBelow {p : ℕ} (hp : p.Prime) (n : ℕ) :
+    ¬ p ∣ n.centralBinom ↔ DigitsBelow p ((p + 1) / 2) n
+```
+
+A prime `p` does not divide `C(2n, n)` exactly when every base `p` digit of `n` is below `(p + 1) / 2`.
+So `C(2n, n)` is coprime to 105 exactly when `n` has base 3 digits below 2, base 5 digits below 3 and base 7
+digits below 4 (the setting of an open problem of Graham; that combination is not proved to occur infinitely often).
 
 ## First application: OEIS A190640
 

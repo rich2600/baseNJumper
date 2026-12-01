@@ -295,4 +295,229 @@ theorem base9_lemma (k n : ℕ) (h10 : 10 ≤ n) (hk : n < 10 ^ (k + 1)) :
   have h := baseN_lemma (B := 10) (N := 9) (by norm_num) (by norm_num) k n h10 hk
   simpa using h
 
+/-! ## Extension 1: an arbitrary set of allowed digits
+
+`DigitsIn B S n` says every base `B` digit of `n` satisfies `S`.  `reinterpretWith f B N n` replaces each
+digit `d` by `f d` and reads the result in base `N`.  With `f` the rank of a digit inside the allowed set this
+covers sets that are not an initial segment, such as digits 0 and 2 in base 3, or no digit 0. -/
+
+/-- Every base `B` digit of `n` satisfies `S`. -/
+def DigitsIn (B : ℕ) (S : ℕ → Prop) (n : ℕ) : Prop := ∀ d ∈ Nat.digits B n, S d
+
+/-- Replace each base `B` digit `d` of `n` by `f d` and read the result in base `N`. -/
+def reinterpretWith (f : ℕ → ℕ) (B N n : ℕ) : ℕ := Nat.ofDigits N ((Nat.digits B n).map f)
+
+@[simp] theorem reinterpretWith_zero (f : ℕ → ℕ) (B N : ℕ) : reinterpretWith f B N 0 = 0 := by
+  simp [reinterpretWith]
+
+/-- Peeling off the last digit of a positive number. -/
+theorem reinterpretWith_digit {B : ℕ} (hB : 1 < B) (f : ℕ → ℕ) (N q r : ℕ) (hr : r < B)
+    (h : 0 < B * q + r) :
+    reinterpretWith f B N (B * q + r) = f r + N * reinterpretWith f B N q := by
+  unfold reinterpretWith
+  rw [digits_digit hB q r hr h]
+  simp [Nat.ofDigits_cons]
+
+/-- Peeling a digit off the digit-set condition. -/
+theorem digitsIn_digit {B : ℕ} (hB : 1 < B) (S : ℕ → Prop) (q r : ℕ) (hr : r < B)
+    (h : 0 < B * q + r) : DigitsIn B S (B * q + r) ↔ S r ∧ DigitsIn B S q := by
+  unfold DigitsIn
+  rw [digits_digit hB q r hr h]
+  simp
+
+/-- With the identity relabelling this is the plain reading. -/
+theorem reinterpretWith_id (B N n : ℕ) : reinterpretWith id B N n = reinterpret B N n := by
+  simp [reinterpretWith, reinterpret]
+
+/-- `DigitsBelow` is the digit-set condition for an initial segment. -/
+theorem digitsBelow_iff_digitsIn (B N n : ℕ) : DigitsBelow B N n ↔ DigitsIn B (fun d => d < N) n :=
+  Iff.rfl
+
+/-- On numbers whose digits lie in `S`, the relabelled reading is strictly increasing, provided the
+relabelling `f` is strictly increasing on `S`, is positive on the nonzero allowed digits, and its values on
+`S` spread over less than `N`. -/
+theorem reinterpretWith_lt_of_lt {B : ℕ} (hB : 1 < B) {N : ℕ} (S : ℕ → Prop) (f : ℕ → ℕ)
+    (hmono : ∀ d e, S d → S e → d < e → f d < f e)
+    (hpos : ∀ d, S d → d ≠ 0 → 0 < f d)
+    (hspread : ∀ d e, S d → S e → f d < f e + N) :
+    ∀ n m : ℕ, DigitsIn B S m → DigitsIn B S n → m < n →
+      reinterpretWith f B N m < reinterpretWith f B N n := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro m hm hn hlt
+    obtain ⟨c, d, hd, rfl⟩ := exists_digit hB n
+    have hnpos : 0 < B * c + d := by omega
+    obtain ⟨hdS, hc⟩ := (digitsIn_digit hB S c d hd hnpos).mp hn
+    rw [reinterpretWith_digit hB f N c d hd hnpos]
+    have hcl : 0 < c → c < B * c + d := by
+      intro h0
+      have : 2 * c ≤ B * c := Nat.mul_le_mul_right c hB
+      omega
+    have h0S : DigitsIn B S 0 := by intro x hx; simp at hx
+    rcases Nat.eq_zero_or_pos m with hm0 | hm0
+    · subst hm0
+      rw [reinterpretWith_zero]
+      rcases Nat.eq_zero_or_pos c with hc0 | hc0
+      · subst hc0
+        have hd0 : d ≠ 0 := by omega
+        have := hpos d hdS hd0
+        omega
+      · have h1 := ih c (hcl hc0) 0 h0S hc hc0
+        rw [reinterpretWith_zero] at h1
+        have hN : 0 < N := by
+          have := hspread d d hdS hdS
+          omega
+        have : 0 < N * reinterpretWith f B N c := Nat.mul_pos hN h1
+        omega
+    · obtain ⟨a, b, hb, rfl⟩ := exists_digit hB m
+      obtain ⟨hbS, ha⟩ := (digitsIn_digit hB S a b hb hm0).mp hm
+      rw [reinterpretWith_digit hB f N a b hb hm0]
+      rcases Nat.lt_trichotomy a c with hac | hac | hac
+      · have h1 := ih c (hcl (by omega)) a ha hc hac
+        have h2 : N * (reinterpretWith f B N a + 1) ≤ N * reinterpretWith f B N c :=
+          Nat.mul_le_mul_left N h1
+        have h3 : N * (reinterpretWith f B N a + 1) = N * reinterpretWith f B N a + N := by ring
+        have h4 := hspread b d hbS hdS
+        omega
+      · subst hac
+        have := hmono b d hbS hdS (by omega)
+        omega
+      · have h1 : B * (c + 1) ≤ B * a := Nat.mul_le_mul_left B hac
+        have h2 : B * (c + 1) = B * c + B := by ring
+        omega
+
+/-- The relabelled reading is injective on numbers whose digits lie in `S`. -/
+theorem reinterpretWith_injective {B : ℕ} (hB : 1 < B) {N : ℕ} (S : ℕ → Prop) (f : ℕ → ℕ)
+    (hmono : ∀ d e, S d → S e → d < e → f d < f e)
+    (hpos : ∀ d, S d → d ≠ 0 → 0 < f d)
+    (hspread : ∀ d e, S d → S e → f d < f e + N) {m n : ℕ}
+    (hm : DigitsIn B S m) (hn : DigitsIn B S n)
+    (h : reinterpretWith f B N m = reinterpretWith f B N n) : m = n := by
+  rcases Nat.lt_trichotomy m n with hlt | heq | hgt
+  · have := reinterpretWith_lt_of_lt hB S f hmono hpos hspread n m hm hn hlt; omega
+  · exact heq
+  · have := reinterpretWith_lt_of_lt hB S f hmono hpos hspread m n hn hm hgt; omega
+
+/-- Example: numbers with no digit 0 in base ten, read in base 9 with the digits unchanged
+(bijective base 9), keep their order. -/
+theorem zeroless_decimal_lt_of_lt (m n : ℕ) (hm : DigitsIn 10 (fun d => d ≠ 0 ∧ d < 10) m)
+    (hn : DigitsIn 10 (fun d => d ≠ 0 ∧ d < 10) n) (h : m < n) :
+    reinterpretWith id 10 9 m < reinterpretWith id 10 9 n :=
+  reinterpretWith_lt_of_lt (B := 10) (by norm_num) (fun d => d ≠ 0 ∧ d < 10) id
+    (fun d e _ _ h => h) (fun d _ h0 => Nat.pos_of_ne_zero h0)
+    (fun d e hd he => by simp only [id]; omega) n m hm hn h
+
+/-- Example: numbers with only the digits 0 and 2 in base 3 (the Cantor numbers), with each digit
+halved and read in base 2, keep their order. -/
+theorem cantor_lt_of_lt (m n : ℕ) (hm : DigitsIn 3 (fun d => d = 0 ∨ d = 2) m)
+    (hn : DigitsIn 3 (fun d => d = 0 ∨ d = 2) n) (h : m < n) :
+    reinterpretWith (fun d => d / 2) 3 2 m < reinterpretWith (fun d => d / 2) 3 2 n :=
+  reinterpretWith_lt_of_lt (B := 3) (by norm_num) (fun d => d = 0 ∨ d = 2) (fun d => d / 2)
+    (fun d e hd he h => by rcases hd with rfl | rfl <;> rcases he with rfl | rfl <;> simp_all)
+    (fun d hd h0 => by rcases hd with rfl | rfl <;> simp_all)
+    (fun d e hd he => by rcases hd with rfl | rfl <;> rcases he with rfl | rfl <;> simp) n m hm hn h
+
+/-! ## Extension 2: the no-carry criterion for central binomial coefficients
+
+A prime `p` does not divide `C(2n, n)` exactly when every base `p` digit `d` of `n` has `2 * d < p`
+(Kummer: no carry when `n` is added to itself in base `p`).  The proof uses the theorem of Lucas. -/
+
+/-- A prime `p` does not divide `C(2r, r)` when `2 * r < p`. -/
+theorem not_dvd_choose_small {p : ℕ} (hp : p.Prime) {r : ℕ} (hr : 2 * r < p) :
+    ¬ p ∣ (2 * r).choose r := by
+  intro h
+  have h1 : (2 * r).choose r ∣ (2 * r).factorial := by
+    have := Nat.choose_mul_factorial_mul_factorial (n := 2 * r) (k := r) (by omega)
+    exact ⟨r.factorial * (2 * r - r).factorial, by rw [← this]; ring⟩
+  have h2 : p ∣ (2 * r).factorial := dvd_trans h h1
+  have h3 := (Nat.Prime.dvd_factorial hp).mp h2
+  omega
+
+/-- The no-carry criterion: a prime `p` does not divide `C(2n, n)` exactly when every base `p` digit
+`d` of `n` has `2 * d < p`. -/
+theorem not_dvd_centralBinom_iff {p : ℕ} (hp : p.Prime) :
+    ∀ n : ℕ, ¬ p ∣ (2 * n).choose n ↔ ∀ d ∈ Nat.digits p n, 2 * d < p := by
+  have hp1 : 1 < p := hp.one_lt
+  have : Fact p.Prime := ⟨hp⟩
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    obtain ⟨q, r, hr, rfl⟩ := exists_digit hp1 n
+    rcases Nat.eq_zero_or_pos (p * q + r) with h0 | h0
+    · rw [h0]
+      simp
+      omega
+    · rw [digits_digit hp1 q r hr h0]
+      have hmod : (p * q + r) % p = r := by rw [Nat.mul_add_mod]; exact Nat.mod_eq_of_lt hr
+      have hdiv : (p * q + r) / p = q := by
+        rw [Nat.mul_add_div (by omega), Nat.div_eq_of_lt hr, Nat.add_zero]
+      have hq : q < p * q + r := by
+        rcases Nat.eq_zero_or_pos q with e | e
+        · omega
+        · have : 2 * q ≤ p * q := Nat.mul_le_mul_right q hp1
+          omega
+      have lucas := @Choose.choose_modEq_choose_mod_mul_choose_div_nat (2 * (p * q + r)) (p * q + r) p _
+      rw [hmod, hdiv] at lucas
+      rcases Nat.lt_or_ge (2 * r) p with hsmall | hbig
+      · have e1 : 2 * (p * q + r) = p * (2 * q) + 2 * r := by ring
+        have hm2 : (2 * (p * q + r)) % p = 2 * r := by
+          rw [e1, Nat.mul_add_mod]; exact Nat.mod_eq_of_lt hsmall
+        have hd2 : (2 * (p * q + r)) / p = 2 * q := by
+          rw [e1, Nat.mul_add_div (by omega), Nat.div_eq_of_lt hsmall, Nat.add_zero]
+        rw [hm2, hd2] at lucas
+        have key : p ∣ (2 * (p * q + r)).choose (p * q + r) ↔ p ∣ (2 * q).choose q := by
+          rw [lucas.dvd_iff (dvd_refl p)]
+          constructor
+          · intro h
+            rcases (Nat.Prime.dvd_mul hp).mp h with h1 | h1
+            · exact absurd h1 (not_dvd_choose_small hp hsmall)
+            · exact h1
+          · intro h
+            exact Dvd.dvd.mul_left h _
+        rw [key, ih q hq]
+        simp only [List.mem_cons, forall_eq_or_imp]
+        constructor
+        · intro h
+          exact ⟨hsmall, h⟩
+        · intro h
+          exact h.2
+      · have e0 : 2 * (p * q + r) = p * (2 * q) + 2 * r := by ring
+        have e2 : p * (2 * q + 1) = p * (2 * q) + p := by ring
+        have e1 : 2 * (p * q + r) = p * (2 * q + 1) + (2 * r - p) := by omega
+        have hlt : 2 * r - p < p := by omega
+        have hm2 : (2 * (p * q + r)) % p = 2 * r - p := by
+          rw [e1, Nat.mul_add_mod]; exact Nat.mod_eq_of_lt hlt
+        rw [hm2] at lucas
+        have hz : (2 * r - p).choose r = 0 := Nat.choose_eq_zero_of_lt (by omega)
+        rw [hz, Nat.zero_mul] at lucas
+        have hdvd : p ∣ (2 * (p * q + r)).choose (p * q + r) :=
+          (lucas.dvd_iff (dvd_refl p)).mpr (dvd_zero p)
+        constructor
+        · intro h
+          exact absurd hdvd h
+        · intro h
+          have := h r (by simp)
+          omega
+
+/-- The same criterion with the predicate of this library: `p` does not divide `C(2n, n)` exactly when
+the base `p` digits of `n` are all below `(p + 1) / 2`. -/
+theorem not_dvd_centralBinom_iff_digitsBelow {p : ℕ} (hp : p.Prime) (n : ℕ) :
+    ¬ p ∣ n.centralBinom ↔ DigitsBelow p ((p + 1) / 2) n := by
+  rw [Nat.centralBinom_eq_two_mul_choose, not_dvd_centralBinom_iff hp n]
+  unfold DigitsBelow
+  constructor
+  · intro h d hd
+    have := h d hd
+    omega
+  · intro h d hd
+    have h1 := h d hd
+    rcases Nat.even_or_odd p with ⟨k, hk⟩ | ⟨k, hk⟩
+    · have h2 : p = 2 := by
+        rcases (Nat.dvd_prime hp).mp (⟨k, by omega⟩ : 2 ∣ p) with e | e
+        · omega
+        · exact e.symm
+      omega
+    · omega
+
 end BaseNJumper
